@@ -1,5 +1,5 @@
 GO_BUILD_ENV := CGO_ENABLED=0
-GO_BUILD_FLAGS := -ldflags="-s -w"
+GO_BUILD_FLAGS := -trimpath -ldflags="-s -w"
 MODULE_BINARY := bin/firebase-push
 
 # Viam cloud build sets VIAM_TARGET_OS per target platform.
@@ -9,7 +9,7 @@ MODULE_BINARY := bin/firebase-push
 # see fix-meta-for-win below.
 ifeq ($(VIAM_TARGET_OS), windows)
 	GO_BUILD_ENV += GOOS=windows GOARCH=amd64
-	GO_BUILD_FLAGS := -ldflags="-s -w" -tags no_cgo
+	GO_BUILD_FLAGS := -trimpath -ldflags="-s -w" -tags no_cgo
 	MODULE_BINARY = bin/firebase-push.exe
 endif
 
