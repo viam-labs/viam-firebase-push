@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The checks are spelled out rather than delegated to `make lint`: the
-  # Makefile's lint target rewrites files with gofmt instead of failing.
+  # Only syntax errors and undefined names fail the build; the module's style
+  # predates any linter config.
   lint:
     name: Lint
     runs-on: ubuntu-24.04
@@ -23,37 +23,28 @@ jobs:
       # actions/checkout@v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      # actions/setup-go@v7.0.0
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
-        with:
-          go-version-file: go.mod
-
-      # golangci/golangci-lint-action@v9.3.0
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
-        with:
-          version: v2.14.0
-
-      - name: go mod tidy
+      - name: Install ruff
         run: |
-          go mod tidy
-          git diff --exit-code -- go.mod go.sum
+          python3 -m venv lint-venv
+          lint-venv/bin/pip install ruff==0.16.9
 
-  # The unit tests fake FCM, so they need no Firebase credentials.
+      - name: Ruff
+        run: lint-venv/bin/ruff check --isolated --select E9,F63,F7,F82 src
+
+  # Importing the model needs no Firebase credentials; they are only read on reconfigure.
   build:
-    name: Build and test
+    name: Build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       # actions/checkout@v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      # actions/setup-go@v7.0.0
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
-        with:
-          go-version-file: go.mod
+      - name: Install dependencies
+        run: make setup
 
-      - name: Build
-        run: go build ./...
+      - name: Import the module
+        run: venv/bin/python -c "from src.models.firebase_push import FirebasePush; print(FirebasePush.MODEL)"
 
-      - name: Test
-        run: go test ./...
+      - name: Package
+        run: make module
