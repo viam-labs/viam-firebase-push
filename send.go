@@ -64,7 +64,11 @@ func (s *firebasePush) send(ctx context.Context, cmd map[string]interface{}) (ma
 			}
 		}
 	}
-	s.logger.Infow("push notification sent", "title", title, "sent", sent, "failed", failed)
+	// event-manager names the event and camera in template_vars; logging them
+	// shows which caller a send came from on this shared service.
+	vars, _ := cmd["template_vars"].(map[string]interface{})
+	s.logger.Infow("push notification sent", "title", title, "event", vars["event_name"],
+		"camera", vars["triggered_camera"], "sent", sent, "failed", failed)
 
 	return map[string]interface{}{
 		"success":      sent > 0,
