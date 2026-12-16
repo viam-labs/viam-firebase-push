@@ -64,6 +64,7 @@ func (s *firebasePush) send(ctx context.Context, cmd map[string]interface{}) (ma
 			}
 		}
 	}
+	s.logger.Infow("push notification sent", "title", title, "sent", sent, "failed", failed)
 
 	return map[string]interface{}{
 		"success":      sent > 0,
