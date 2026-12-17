@@ -39,10 +39,33 @@ The following attributes are available for this model:
 |------------------------|------------------|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `service_account_json` | string or object | **Required if service_account_file not provided** | Firebase service account JSON credentials as either a JSON string or a JSON object                                                                                                         |
 | `service_account_file` | string           | **Required if service_account_json not provided** | Path to Firebase service account credentials JSON file                                                                                                                               |
-| `storage_bucket_name`  | string           | Optional                | The name of your Firebase Storage bucket (e.g., `your-project-id.appspot.com`). If provided, this bucket will be used for temporary image uploads when `media_base64` is used. If not specified, the default bucket for the Firebase project will be attempted. Ensure the service account has **Storage Object Admin** or equivalent permissions on this bucket. |
+| `storage_bucket_name`  | string           | Required for `media_base64` | The Cloud Storage bucket for temporary image uploads, without `gs://`, such as `your-project-id.firebasestorage.app` (or `your-project-id.appspot.com` for older projects). Without it, `media_base64` images are dropped and notifications are sent as text. See [Image uploads](#image-uploads) for setting up the bucket. |
 | `fcm_tokens`           | array or string  | Optional                | Default list of FCM tokens to send notifications to. Can be a single string or an array of strings. If not specified, tokens must be provided in the doCommand call.                        |
 | `preset_messages`      | object           | Optional                | An object with key (preset name) and value (object with `title`, `body`, and optional `image_url`) pairs that can be used to send pre-configured messages. All preset fields must be strings. Template strings can be embedded within double angle brackets, for example: `<<to_replace>>` |
 | `enforce_preset`       | boolean          | Optional, default false | If set to true, preset_messages must be configured and a preset message must be selected when sending a notification. Must be a JSON boolean, not a string.                                  |
+
+#### Image uploads
+
+Images sent as `media_base64` are uploaded to `storage_bucket_name`, and the notification carries a signed link to the image. The link is valid for 15 minutes, and the service deletes the image when the link expires. Set up the bucket once:
+
+1. In the Firebase console for your project, open **Build → Storage → Get started** to create the bucket. This needs the Blaze plan. Choose Standard storage, the default; other storage classes charge a minimum storage time.
+2. Give the service account in `service_account_json` the **Storage Object Admin** role on the bucket:
+
+   ```sh
+   gcloud storage buckets add-iam-policy-binding gs://<bucket> \
+     --member=serviceAccount:<client_email> --role=roles/storage.objectAdmin
+   ```
+
+3. Add a lifecycle rule that deletes objects older than 1 day. Images normally last only 15 minutes, but if the module crashes or the machine loses power, the pending deletes are lost and the images stay in the bucket.
+
+   ```sh
+   echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":1}}]}' > lifecycle.json
+   gcloud storage buckets update gs://<bucket> --lifecycle-file=lifecycle.json
+   ```
+
+4. Set `storage_bucket_name` to the bucket name. On startup the service logs `connected to Firebase Storage bucket`, and each image upload logs `uploaded base64 image`.
+
+On Android, the image appears when the system shows the notification, which is when the app is in the background. When the app is open, Firebase hands the message to the app instead, and the app must load the image itself if it shows its own notification.
 
 #### Example Configuration
 
@@ -113,7 +136,7 @@ Send a push notification to FCM tokens.
 | `title`           | string           | **Required if preset and body not used** | The notification title. Ignored when `preset` is used.              |
 | `body`            | string           | **Required if preset and title not used** | The notification body. Ignored when `preset` is used.              |
 | `image_url`       | string           | Optional                                 | URL of an image to include in the notification. Overridden by `media_base64` if both are provided. Ignored when `preset` is used; set `image_url` in the preset instead, where template variables can be used. |
-| `media_base64`    | string           | Optional                                 | Base64 encoded string of an image to send. If provided with `media_mime_type`, the image is uploaded to Firebase Storage and its signed URL is used. The URL is valid for 15 minutes, and the image is deleted when it expires, or earlier if the service is reconfigured or stopped. Use standard base64 with no line breaks or whitespace. If the upload fails, the notification is still sent, using `image_url` if one was given. Requires `storage_bucket_name` to be configured or default bucket to be accessible, and the service account to have write/delete permissions. |
+| `media_base64`    | string           | Optional                                 | Base64 encoded string of an image to send. If provided with `media_mime_type`, the image is uploaded to Firebase Storage and its signed URL is used. The URL is valid for 15 minutes, and the image is deleted when it expires, or earlier if the service is reconfigured or stopped. Use standard base64 with no line breaks or whitespace. If the upload fails, the notification is still sent, using `image_url` if one was given. Requires `storage_bucket_name`; see [Image uploads](#image-uploads). |
 | `media_mime_type` | string           | Optional                                 | MIME type of the base64 encoded image (e.g., `image/png`, `image/jpeg`). Required if `media_base64` is used. |
 | `data`            | object           | Optional                                 | Additional data to send with the notification. All values must be strings; any other value type fails the command. |
 | `preset`          | string           | **Required if enforce_preset is true**   | The name of a preset message to use                                 |
