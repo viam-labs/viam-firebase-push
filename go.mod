@@ -6,8 +6,8 @@ require (
 	cloud.google.com/go/storage v1.62.1
 	firebase.google.com/go/v4 v4.22.0
 	github.com/google/uuid v1.6.0
-	go.viam.com/rdk v1.20.1
-	go.viam.com/test v1.2.4
+	go.viam.com/rdk v1.21.0
+	go.viam.com/test v1.2.5
 	google.golang.org/api v0.279.0
 )
 
@@ -202,7 +202,7 @@ require (
 	go.uber.org/goleak v1.3.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
-	go.viam.com/api v0.1.622 // indirect
+	go.viam.com/api v0.1.624 // indirect
 	go.viam.com/utils v0.18.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	go4.org/unsafe/assume-no-moving-gc v0.0.0-20230525183740-e7c30c78aeb2 // indirect
